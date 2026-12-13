@@ -1,6 +1,6 @@
 # Hybrid Verification Protocol
 
-Reference for Phase 4 of `/overhaul`. Combines real-artifact proof and decision-trail auditing with independent QA and three-axis code review, gated by a strict cheap-to-expensive funnel. Works 100% standalone and automatically upgrades when optional `supermatt` or `pstack` skills are installed.
+Reference for Phase 4 of `/overhaul`. Combines real-artifact proof and decision-trail auditing with independent QA and three-axis code review, gated by a strict cheap-to-expensive funnel. Works 100% standalone and automatically accelerates when optional installed skills (`qa`, `code-review`, `tdd`, `show-me-your-work`, `diagnosing-bugs`) are available.
 
 ## Shared rules
 
@@ -36,7 +36,7 @@ If a `qa` skill is installed, have the fresh QA subagent load and follow it. Oth
 3. **Drive the real program**: run UI via browser automation, CLI/TUI via PTY/tmux, or API/library via HTTP/public caller script against scratch state. Observe actual output, logs, stderr/console, and stored state after reload—never accept an exit code or "Saved" banner alone.
 4. **Exploratory charter**: spend ~15–20 actions attacking the riskiest rewritten seam and spot-checking gaps in `mutation.md`.
 5. **Report & fault IDs**: record every scenario as `pass`, `fail`, or `blocked` with saved evidence file paths. Assign each fail a persistent **fault ID** (`F01`, `F02`, …), isolate minimal repro steps, test sibling paths, and name the premise broken. End with verdict: **Passes QA**, **Passes with gaps** (naming blocked scenarios), or **Fails QA**.
-6. **Fix loop**: for every fail, fix test-first (`tdd` if installed, else write a failing test reproducing the fault first), run Layer 0 gates chained with `&&`, commit, log via `scripts/log-decision.sh`, and rerun scoped follow-up QA (rerunning prior fails + affected flows, carrying forward unaffected passes) until zero fails remain.
+6. **Fix loop**: for every fail, fix test-first (`tdd` if installed, else write a failing test reproducing the fault first), run Layer 0 gates chained with `&&`, commit, log via `<skill-dir>/scripts/log-decision.sh`, and rerun scoped follow-up QA (rerunning prior fails + affected flows, carrying forward unaffected passes) until zero fails remain.
 
 ## Layer 3: Three-axis independent code review
 
@@ -61,7 +61,7 @@ Start Layer 3 only after Layer 2 QA has zero fails. If a `code-review` skill is 
 
 ## Layer 4: Decision trail and whole-system sanity audit
 
-1. **Trail audit** (`show-me-your-work` if installed; otherwise apply directly): walk `<run-dir>/decisions.tsv` (`ts`, `phase`, `decision`, `why`, `evidence`, `result`) against `git log <BASE_SHA>..HEAD` and retained files under `<run-dir>/`. Confirm every row maps to a real commit/artifact and every path resolves. Append superseding rows via `scripts/log-decision.sh` for any unlogged pivot, revert, or inaccurate claim (append-only; never edit prior rows).
+1. **Trail audit** (`show-me-your-work` if installed; otherwise apply directly): walk `<run-dir>/decisions.tsv` (`ts`, `phase`, `decision`, `why`, `evidence`, `result`) against `git log <BASE_SHA>..HEAD` and retained files under `<run-dir>/`. Confirm every row maps to a real commit/artifact and every path resolves. Append superseding rows via `<skill-dir>/scripts/log-decision.sh` for any unlogged pivot, revert, or inaccurate claim (append-only; never edit prior rows).
 2. **Whole-system sanity scan**: spawn one fresh reviewer that built none of the overhaul (another model family if configured/available and allowed by repo policy; otherwise a fresh host subagent). Give it `blueprint.md`, the before/after scoreboard, `git diff --stat <BASE_SHA>..HEAD`, and `decisions.tsv`. It flags:
    - claims backed by weak or missing evidence,
    - skipped verification or unpinned surviving breaks,
@@ -76,4 +76,4 @@ If two verification rounds fail on the same fault ID or the same underlying prem
 1. **Stop patching immediately.**
 2. Write down the shared premise both failed fixes assumed.
 3. Test that premise directly against the running system (`diagnosing-bugs` if installed).
-4. Log the disproved premise via `scripts/log-decision.sh` and hand the redesign of that unit to a fresh context with the disproved premise named explicitly.
+4. Log the disproved premise via `<skill-dir>/scripts/log-decision.sh` and hand the redesign of that unit to a fresh context with the disproved premise named explicitly.

@@ -6,7 +6,7 @@ Personal collection of standalone agent skills for Claude Code, Antigravity, Cur
 
 | Skill | Invocation | What it does |
 | --- | --- | --- |
-| [`overhaul`](skills/overhaul/SKILL.md) | `/overhaul` (or `/sstack:overhaul`) | First-principles architectural overhaul: mechanical pre-scan, greenfield inversion, deep primary-source research, aggressive deletion & schema/tool resets, single blueprint approval gate, and a 4-layer hybrid verification loop (real-artifact proof, mutation/equivalence checks, independent QA, 3-axis code review, decision trail audit). |
+| [`overhaul`](skills/overhaul/SKILL.md) | `/overhaul`, `/sstack:overhaul`, `$overhaul` | First-principles architectural overhaul: mechanical pre-scan, greenfield inversion, deep primary-source research, aggressive deletion & schema/tool resets, single blueprint approval gate, and a 4-layer hybrid verification loop (real-artifact proof, mutation/equivalence checks, independent QA, 3-axis code review, decision trail audit). |
 
 ## Install
 
@@ -23,6 +23,7 @@ Clone and link into `~/.gemini/config/plugins/`:
 
 ```bash
 git clone https://github.com/shanerrr/sstack.git ~/sstack
+mkdir -p ~/.gemini/config/plugins
 ln -sfn ~/sstack ~/.gemini/config/plugins/sstack
 ```
 
@@ -32,6 +33,7 @@ ln -sfn ~/sstack ~/.gemini/config/plugins/sstack
 git clone https://github.com/shanerrr/sstack.git ~/sstack
 
 # Claude Code (global)
+mkdir -p ~/.claude/skills
 ln -sfn ~/sstack/skills/overhaul ~/.claude/skills/overhaul
 
 # Or inside a single repo (Antigravity / Codex)

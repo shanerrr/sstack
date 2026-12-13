@@ -1,0 +1,5 @@
+interface:
+  display_name: "Overhaul"
+  short_description: "First-principles architectural overhaul and hybrid verification"
+policy:
+  allow_implicit_invocation: false

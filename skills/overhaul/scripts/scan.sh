@@ -16,9 +16,28 @@ else
   OUT_DIR="$2"
 fi
 
+if [ ! -d "$TARGET" ]; then
+  echo "Error: target directory not found: $TARGET" >&2
+  exit 2
+fi
+
 TARGET_ABS="$(cd "$TARGET" && pwd)"
 mkdir -p "$OUT_DIR"
 OUT_ABS="$(cd "$OUT_DIR" && pwd)"
+
+FILE_LIST="$OUT_ABS/.files.lst"
+EXISTING_LIST="$OUT_ABS/.existing.lst"
+LOC_MAP="$OUT_ABS/.loc.tsv"
+DIR_MAP="$OUT_ABS/.dirs.tsv"
+CONFIG_LIST="$OUT_ABS/.configs.lst"
+DOC_LIST="$OUT_ABS/.docs.lst"
+HOTSPOTS="$OUT_ABS/.hotspots.txt"
+CHURN="$OUT_ABS/.churn.tsv"
+
+cleanup() {
+  rm -f "$FILE_LIST" "$EXISTING_LIST" "$LOC_MAP" "$DIR_MAP" "$CONFIG_LIST" "$DOC_LIST" "$HOTSPOTS" "$CHURN"
+}
+trap cleanup EXIT
 
 is_git=0
 if git -C "$TARGET_ABS" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -30,9 +49,8 @@ if [ "$is_git" -eq 1 ]; then
   COMMIT="$(git -C "$TARGET_ABS" rev-parse --short HEAD 2>/dev/null || echo "unborn")"
 fi
 
-FILE_LIST="$OUT_ABS/.files.lst"
 if [ "$is_git" -eq 1 ]; then
-  git -C "$TARGET_ABS" ls-files -co --exclude-standard | sort -u > "$FILE_LIST"
+  git -C "$TARGET_ABS" -c core.quotepath=false ls-files -co --exclude-standard | sort -u > "$FILE_LIST"
 else
   (cd "$TARGET_ABS" && find . -type f \
     -not -path '*/.git/*' \
@@ -46,13 +64,12 @@ else
     | sed 's|^\./||' | sort -u) > "$FILE_LIST"
 fi
 
-# Filter out non-existent (deleted-in-worktree) and .overhaul files
-EXISTING_LIST="$OUT_ABS/.existing.lst"
+# Filter out non-existent (deleted-in-worktree), symlinked, and .overhaul files
 : > "$EXISTING_LIST"
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   case "$f" in
-    .overhaul/*) continue ;;
+    .overhaul/*|*/.overhaul/*) continue ;;
   esac
   if [ -f "$TARGET_ABS/$f" ] && [ ! -L "$TARGET_ABS/$f" ]; then
     printf '%s\n' "$f" >> "$EXISTING_LIST"
@@ -100,10 +117,6 @@ doc_files=0
 doc_words=0
 config_ci_files=0
 
-LOC_MAP="$OUT_ABS/.loc.tsv"
-DIR_MAP="$OUT_ABS/.dirs.tsv"
-CONFIG_LIST="$OUT_ABS/.configs.lst"
-DOC_LIST="$OUT_ABS/.docs.lst"
 : > "$LOC_MAP"
 : > "$DIR_MAP"
 : > "$CONFIG_LIST"
@@ -142,32 +155,67 @@ while IFS= read -r f; do
   fi
 done < "$EXISTING_LIST"
 
-# Dependency & script counts (best-effort across common manifests)
+# Dependency & script counts across all discovered manifests (supports monorepos)
 manifest_deps=0
 package_scripts=0
-if [ -f "$TARGET_ABS/package.json" ]; then
-  if command -v node >/dev/null 2>&1 || command -v bun >/dev/null 2>&1; then
-    JS_BIN="node"
-    command -v bun >/dev/null 2>&1 && JS_BIN="bun"
-    counts="$("$JS_BIN" -e '
-      const fs = require("fs");
-      const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-      const d = Object.keys(p.dependencies || {}).length + Object.keys(p.devDependencies || {}).length;
-      const s = Object.keys(p.scripts || {}).length;
-      console.log(d + " " + s);
-    ' "$TARGET_ABS/package.json" 2>/dev/null || echo "0 0")"
-    manifest_deps=$((manifest_deps + ${counts%% *}))
-    package_scripts=$((package_scripts + ${counts##* }))
-  fi
+JS_BIN=""
+if command -v bun >/dev/null 2>&1; then
+  JS_BIN="bun"
+elif command -v node >/dev/null 2>&1; then
+  JS_BIN="node"
 fi
-if [ -f "$TARGET_ABS/Cargo.toml" ]; then
-  c_deps=$(awk '/^\[(dev-|build-)?dependencies\]/{f=1;next}/^\[/{f=0} f && /^[A-Za-z0-9_-]+[[:space:]]*=/{c++} END{print c+0}' "$TARGET_ABS/Cargo.toml")
-  manifest_deps=$((manifest_deps + c_deps))
-fi
-if [ -f "$TARGET_ABS/go.mod" ]; then
-  g_deps=$(awk '/^require \(/{f=1;next}/^\)/{f=0} f && NF>=2 && $1 !~ /^\/\//{c++} /^require [A-Za-z0-9]/{c++} END{print c+0}' "$TARGET_ABS/go.mod")
-  manifest_deps=$((manifest_deps + g_deps))
-fi
+
+while IFS= read -r mf; do
+  [ -z "$mf" ] && continue
+  full="$TARGET_ABS/$mf"
+  base="${mf##*/}"
+  case "$base" in
+    package.json)
+      if [ -n "$JS_BIN" ]; then
+        counts="$("$JS_BIN" -e '
+          const fs = require("fs");
+          const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+          const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          const d = (isObj(p.dependencies) ? Object.keys(p.dependencies).length : 0)
+                  + (isObj(p.devDependencies) ? Object.keys(p.devDependencies).length : 0);
+          const s = isObj(p.scripts) ? Object.keys(p.scripts).length : 0;
+          console.log(d + " " + s);
+        ' "$full" 2>/dev/null || echo "0 0")"
+        manifest_deps=$((manifest_deps + ${counts%% *}))
+        package_scripts=$((package_scripts + ${counts##* }))
+      fi
+      ;;
+    Cargo.toml)
+      c_deps=$(awk '/^\[(dev-|build-)?dependencies\]/{f=1;next}/^\[/{f=0} f && /^[A-Za-z0-9_-]+[[:space:]]*=/{c++} END{print c+0}' "$full")
+      manifest_deps=$((manifest_deps + c_deps))
+      ;;
+    go.mod)
+      g_deps=$(awk '/^require \(/{f=1;next}/^\)/{f=0} f && NF>=2 && $1 !~ /^\/\//{c++} /^require [A-Za-z0-9]/{c++} END{print c+0}' "$full")
+      manifest_deps=$((manifest_deps + g_deps))
+      ;;
+    pyproject.toml)
+      p_deps=$(awk '
+        /^[[:space:]]*dependencies[[:space:]]*=[[:space:]]*\[/ {
+          in_arr=1
+          sub(/^[^[]*\[/, "")
+        }
+        in_arr {
+          line=$0
+          if (index(line, "]") > 0) {
+            sub(/\].*$/, "", line)
+            in_arr=0
+          }
+          while (match(line, /"[^"]+"|\x27[^\x27]+\x27/)) {
+            c++
+            line = substr(line, RSTART + RLENGTH)
+          }
+        }
+        END { print c+0 }
+      ' "$full")
+      manifest_deps=$((manifest_deps + p_deps))
+      ;;
+  esac
+done < "$CONFIG_LIST"
 
 # Write machine-readable scoreboard
 cat > "$OUT_ABS/scoreboard.txt" <<EOF
@@ -184,15 +232,14 @@ manifest_deps=$manifest_deps
 package_scripts=$package_scripts
 EOF
 
-# Churn x LOC hotspots (12 months, non-merge commits)
-HOTSPOTS="$OUT_ABS/.hotspots.txt"
+# Churn x LOC hotspots (12 months, non-merge commits; skipped on unborn/non-git repos)
 : > "$HOTSPOTS"
-if [ "$is_git" -eq 1 ] && [ -s "$LOC_MAP" ]; then
-  CHURN="$OUT_ABS/.churn.tsv"
-  git -C "$TARGET_ABS" log --relative --no-merges --since="12 months ago" --name-only --pretty=format: -- . 2>/dev/null \
-    | awk 'NF { count[$0]++ } END { for (f in count) print f "\t" count[f] }' > "$CHURN"
-  awk -F'\t' 'NR==FNR { loc[$1]=$2; next } ($1 in loc) { score=$2 * loc[$1]; printf "%d\t%d\t%d\t%s\n", score, $2, loc[$1], $1 }' \
-    "$LOC_MAP" "$CHURN" | sort -rn | head -n 20 > "$HOTSPOTS" || true
+if [ "$is_git" -eq 1 ] && [ "$COMMIT" != "unborn" ] && [ -s "$LOC_MAP" ]; then
+  if git -C "$TARGET_ABS" -c core.quotepath=false log --relative --no-merges --since="12 months ago" --name-only --pretty=format: -- . 2>/dev/null \
+    | awk 'NF { count[$0]++ } END { for (f in count) print f "\t" count[f] }' > "$CHURN"; then
+    awk -F'\t' 'NR==FNR { loc[$1]=$2; next } ($1 in loc) { score=$2 * loc[$1]; printf "%d\t%d\t%d\t%s\n", score, $2, loc[$1], $1 }' \
+      "$LOC_MAP" "$CHURN" | sort -rn | awk 'NR <= 20' > "$HOTSPOTS" || true
+  fi
 fi
 
 # Optional local static dead-code scan (never downloads packages)
@@ -206,8 +253,10 @@ if [ -x "$TARGET_ABS/node_modules/.bin/knip" ]; then
     lines=$(wc -l < "$STATIC_LOG" | tr -d ' ')
     STATIC_SUMMARY="knip: findings in static-scan.log ($lines lines)"
   fi
-elif command -v vulture >/dev/null 2>&1 && find "$TARGET_ABS" -maxdepth 3 -name "*.py" -print -quit | grep -q .; then
-  if (cd "$TARGET_ABS" && vulture . --min-confidence 80 > "$STATIC_LOG" 2>&1); then
+elif command -v vulture >/dev/null 2>&1 && find "$TARGET_ABS" -maxdepth 3 \
+  -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.overhaul/*' -not -path '*/.git/*' \
+  -name "*.py" -print -quit | grep -q .; then
+  if (cd "$TARGET_ABS" && vulture . --exclude ".venv,node_modules,.overhaul,.git,__pycache__" --min-confidence 80 > "$STATIC_LOG" 2>&1); then
     STATIC_SUMMARY="vulture: clean (0 findings)"
   else
     lines=$(wc -l < "$STATIC_LOG" | tr -d ' ')
@@ -215,7 +264,7 @@ elif command -v vulture >/dev/null 2>&1 && find "$TARGET_ABS" -maxdepth 3 -name 
   fi
 fi
 
-# Build compact repo-map.md
+# Build compact repo-map.md (use awk NR<=N instead of head to avoid SIGPIPE under pipefail)
 {
   echo "# Repo Map ($COMMIT)"
   echo ""
@@ -237,7 +286,7 @@ fi
     echo "| Directory | Files | LOC |"
     echo "| --- | ---: | ---: |"
     awk -F'\t' '{ files[$1]++; loc[$1]+=$2 } END { for (d in loc) printf "%d\t%s\t%d\n", loc[d], d, files[d] }' "$DIR_MAP" \
-      | sort -rn | head -n 25 | awk -F'\t' '{ printf "| `%s` | %s | %s |\n", $2, $3, $1 }'
+      | sort -rn | awk -F'\t' 'NR <= 25 { printf "| `%s` | %s | %s |\n", $2, $3, $1 }'
   else
     echo "_No recognized source files._"
   fi
@@ -255,7 +304,7 @@ fi
   echo "## Largest docs (top 15 by words)"
   echo ""
   if [ -s "$DOC_LIST" ]; then
-    sort -rn "$DOC_LIST" | head -n 15 | awk -F'\t' '{ printf "- %s words: `%s`\n", $1, $2 }'
+    sort -rn "$DOC_LIST" | awk -F'\t' 'NR <= 15 { printf "- %s words: `%s`\n", $1, $2 }'
   else
     echo "_None._"
   fi
@@ -263,7 +312,7 @@ fi
   echo "## Configs and CI (up to 30)"
   echo ""
   if [ -s "$CONFIG_LIST" ]; then
-    head -n 30 "$CONFIG_LIST" | sed 's/^/- `/; s/$/`/'
+    awk 'NR <= 30 { printf "- `%s`\n", $0 }' "$CONFIG_LIST"
   else
     echo "_None._"
   fi
@@ -274,10 +323,9 @@ fi
   if [ -s "$STATIC_LOG" ]; then
     echo ""
     echo '```text'
-    head -n 40 "$STATIC_LOG"
+    awk 'NR <= 40' "$STATIC_LOG"
     echo '```'
   fi
 } > "$OUT_ABS/repo-map.md"
 
-rm -f "$FILE_LIST" "$EXISTING_LIST" "$LOC_MAP" "$DIR_MAP" "$CONFIG_LIST" "$DOC_LIST" "$HOTSPOTS" "$OUT_ABS/.churn.tsv"
 echo "Wrote $OUT_ABS/scoreboard.txt and $OUT_ABS/repo-map.md"
