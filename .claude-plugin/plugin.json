@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "sstack",
+  "displayName": "sstack",
+  "version": "0.1.0",
+  "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification.",
+  "author": {
+    "name": "Shane Goonasekera",
+    "url": "https://github.com/shanerrr"
+  },
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "agent-skills",
+    "overhaul",
+    "architecture",
+    "refactoring",
+    "verification"
+  ],
+  "homepage": "https://github.com/shanerrr/sstack",
+  "repository": "https://github.com/shanerrr/sstack"
+}

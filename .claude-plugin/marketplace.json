@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "sstack",
+  "owner": {
+    "name": "Shane Goonasekera"
+  },
+  "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification.",
+  "plugins": [
+    {
+      "name": "sstack",
+      "source": "./",
+      "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification."
+    }
+  ]
+}
