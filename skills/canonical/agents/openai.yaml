@@ -1,0 +1,3 @@
+interface:
+  display_name: "Canonical"
+  short_description: "Refine or review code to the canonical, docs-backed pattern"

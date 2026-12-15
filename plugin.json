@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sstack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification.",
   "author": {
     "name": "Shane Goonasekera",
@@ -14,6 +14,7 @@
     "skills",
     "agent-skills",
     "overhaul",
+    "canonical",
     "architecture",
     "refactoring",
     "verification"
