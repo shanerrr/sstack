@@ -4,12 +4,12 @@
   "owner": {
     "name": "Shane Goonasekera"
   },
-  "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification.",
+  "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping.",
   "plugins": [
     {
       "name": "sstack",
       "source": "./",
-      "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification."
+      "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping."
     }
   ]
 }

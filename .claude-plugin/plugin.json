@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "sstack",
   "displayName": "sstack",
-  "version": "0.2.0",
-  "description": "Opinionated agent skills for first-principles architecture, relentless deletion, and real-artifact verification.",
+  "version": "0.3.0",
+  "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping.",
   "author": {
     "name": "Shane Goonasekera",
     "url": "https://github.com/shanerrr"
@@ -14,6 +14,7 @@
     "agent-skills",
     "overhaul",
     "canonical",
+    "ship-clean",
     "architecture",
     "refactoring",
     "verification"
