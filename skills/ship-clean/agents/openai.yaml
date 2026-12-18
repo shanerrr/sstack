@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ship Clean"
+  short_description: "Commit, push, open & merge PR on green CI, then clean up session temp files and merged branch"
+policy:
+  allow_implicit_invocation: false
