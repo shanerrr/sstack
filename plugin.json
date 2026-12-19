@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sstack",
-  "version": "0.3.0",
-  "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping.",
+  "version": "0.4.0",
+  "description": "Opinionated agent skills for context-engineered briefs, design-tree grilling, autonomous building, skeptical verification, architectural overhauls, canonical docs-backed code, clean shipping, and eval-driven skill forging.",
   "author": {
     "name": "Shane Goonasekera",
     "url": "https://github.com/shanerrr"
@@ -13,6 +13,11 @@
   "keywords": [
     "skills",
     "agent-skills",
+    "brief",
+    "grill",
+    "build",
+    "verify",
+    "skill-forge",
     "overhaul",
     "canonical",
     "ship-clean",

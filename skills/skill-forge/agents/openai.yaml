@@ -1,0 +1,5 @@
+interface:
+  display_name: "Skill Forge"
+  short_description: "Create, audit, modernize, and eval-prune agent skills"
+policy:
+  allow_implicit_invocation: false
