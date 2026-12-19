@@ -1,0 +1,5 @@
+interface:
+  display_name: "Brief"
+  short_description: "Rewrite rough ideas into Agent Briefs with Default-FAIL checks"
+policy:
+  allow_implicit_invocation: false

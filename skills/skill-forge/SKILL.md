@@ -1,0 +1,53 @@
+---
+name: skill-forge
+description: "Create, audit, modernize, or prune agent skills using eval-driven patterns, mechanical linting, and progressive disclosure."
+argument-hint: "[create <topic> | audit <skill-or-skills-dir> | prune <skills-dir>]"
+disable-model-invocation: true
+license: MIT
+---
+
+# Skill Forge
+
+Author, modernize, and prune portable Agent Skills (`SKILL.md` + optional `references/`, `scripts/`, `assets/`) so every token earns its place on frontier models.
+
+Let `<skill-dir>` be the directory containing this `SKILL.md` (with linter [`scripts/lint-skill.sh`](scripts/lint-skill.sh) and authoring rubric [`references/rubric.md`](references/rubric.md)).
+
+## Modes
+
+Classify the request into one of three modes:
+- **Create**: build a new skill from a repeated workflow or observed model failure mode.
+- **Audit / Modernize**: inspect an existing skill or skills directory for scaffolding debt, bloat, over-triggering, or host lock-in; report findings first on directory-wide audits, and refactor in place when asked.
+- **Prune (post-model-upgrade)**: test an existing skill against a newer model's baseline and delete rules that became no-ops.
+
+## Process
+
+### 1. Mechanical pre-scan (Audit / Prune) or Reverse-interview (Create)
+
+- **Audit / Prune**: run `bash <skill-dir>/scripts/lint-skill.sh <target-path>` first to surface structural issues, bloat, broken links, shouting density, hardcoded model slugs, and invocation-policy drift before spending tokens on prose review.
+- **Create**: gather ground truth from the repo and ask 3–6 focused questions (using the host's native structured-question tool when available) to surface hidden edge cases, non-obvious conventions, invocation policy (model-invoked vs user-invoked), and what real failure occurs without the skill.
+
+### 2. Baseline & eval scenarios (eval-driven loop)
+
+For any skill being created, refactored, or pruned (optional for read-only multi-skill directory audits), define **3 realistic eval prompts**:
+1. **Typical trigger**: an authentic user prompt where the skill should fire and change behavior.
+2. **Edge / failure case**: a prompt where baseline models typically cut corners, hallucinate, or miss a domain invariant.
+3. **Negative / non-trigger** *(for model-invoked skills)*: an adjacent prompt where the skill should stay dormant.
+
+For **Create** and **Prune**, establish the **baseline without the skill** (run a fresh subagent without loading the skill when practical, or inspect recent transcripts). Write or keep instructions **only** for capability gaps that actually fail baseline.
+
+### 3. Apply the rubric
+
+Read [`references/rubric.md`](references/rubric.md) in full as the sole authoring authority, then draft, audit, or refactor the target skill(s) against every rule in it.
+
+### 4. Validate & verify delta
+
+1. Run `bash <skill-dir>/scripts/lint-skill.sh <target-path>` until zero errors remain (and resolve or justify every warning).
+2. Verify behavior against your 3 eval scenarios (ideally in a fresh subagent context) to confirm the skill improves over baseline without over-triggering.
+
+*Done when*: `lint-skill.sh` exits 0, every rule in the skill maps to a real non-baseline behavior, and the lint/eval results are reported concisely.
+
+## Output
+
+- **Lint summary**: exit status and resolved warnings from `lint-skill.sh`
+- **Design / pruning delta**: what was added, moved to `references/` or `scripts/`, or deleted as dead-weight scaffolding
+- **Eval scenarios**: the 3 prompts (typical, edge, negative) and baseline vs. skill result (or how to run them if offline/unrun)

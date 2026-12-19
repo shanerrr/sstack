@@ -4,12 +4,13 @@
   "owner": {
     "name": "Shane Goonasekera"
   },
-  "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping.",
+  "description": "Opinionated agent skills for context-engineered briefs, design-tree grilling, autonomous building, skeptical verification, architectural overhauls, canonical docs-backed code, clean shipping, and eval-driven skill forging.",
   "plugins": [
     {
       "name": "sstack",
+      "version": "0.4.0",
       "source": "./",
-      "description": "Opinionated agent skills for first-principles architecture, canonical docs-backed code, and clean end-to-end PR shipping."
+      "description": "Opinionated agent skills for context-engineered briefs, design-tree grilling, autonomous building, skeptical verification, architectural overhauls, canonical docs-backed code, clean shipping, and eval-driven skill forging."
     }
   ]
 }

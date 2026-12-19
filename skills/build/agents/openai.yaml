@@ -1,0 +1,5 @@
+interface:
+  display_name: "Build"
+  short_description: "Autonomous daily driver: slices, state, and skeptical verify"
+policy:
+  allow_implicit_invocation: false
