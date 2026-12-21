@@ -2,6 +2,7 @@
 # Zero-dependency repo scanner & before/after scoreboard generator for /overhaul.
 # Usage: bash scripts/scan.sh [target-dir] <out-dir>
 set -euo pipefail
+unset CDPATH
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
   echo "Usage: bash scripts/scan.sh [target-dir] <out-dir>" >&2
@@ -50,7 +51,7 @@ if [ "$is_git" -eq 1 ]; then
 fi
 
 if [ "$is_git" -eq 1 ]; then
-  git -C "$TARGET_ABS" -c core.quotepath=false ls-files -co --exclude-standard | sort -u > "$FILE_LIST"
+  git -C "$TARGET_ABS" -c core.quotepath=false ls-files -co --exclude-standard | LC_ALL=C sort -u > "$FILE_LIST"
 else
   (cd "$TARGET_ABS" && find . -type f \
     -not -path '*/.git/*' \
@@ -61,7 +62,7 @@ else
     -not -path '*/target/*' \
     -not -path '*/.venv/*' \
     -not -path '*/__pycache__/*' \
-    | sed 's|^\./||' | sort -u) > "$FILE_LIST"
+    | sed 's|^\./||' | LC_ALL=C sort -u) > "$FILE_LIST"
 fi
 
 # Filter out non-existent (deleted-in-worktree), symlinked, and .overhaul files
@@ -76,7 +77,20 @@ while IFS= read -r f; do
   fi
 done < "$FILE_LIST"
 
+# pip requirements: requirements*.txt anywhere, or any .txt in a requirements/ folder outside docs
+is_requirements() {
+  case "${1##*/}" in
+    requirements*.txt) return 0 ;;
+  esac
+  case "$1" in
+    docs/*|*/docs/*) return 1 ;;
+    requirements/*.txt|*/requirements/*.txt) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 is_doc() {
+  is_requirements "$1" && return 1
   case "$1" in
     *.md|*.mdx|*.rst|*.txt|*.adoc) return 0 ;;
     *) return 1 ;;
@@ -85,6 +99,7 @@ is_doc() {
 
 is_config_or_ci() {
   local b="${1##*/}"
+  is_requirements "$1" && return 0
   case "$1" in
     .github/workflows/*|*/.github/workflows/*|.gitlab-ci.yml) return 0 ;;
   esac
@@ -96,7 +111,7 @@ is_config_or_ci() {
 
 is_test() {
   case "$1" in
-    *.test.*|*.spec.*|*_test.*|test_*.*|*/test_*.*|tests/*|*/tests/*|__tests__/*|*/__tests__/*) return 0 ;;
+    *.test.*|*.spec.*|*_test.*|*_spec.*|test_*.*|*/test_*.*|test/*|*/test/*|tests/*|*/tests/*|spec/*|*/spec/*|__tests__/*|*/__tests__/*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -169,6 +184,12 @@ while IFS= read -r mf; do
   [ -z "$mf" ] && continue
   full="$TARGET_ABS/$mf"
   base="${mf##*/}"
+  if is_requirements "$mf"; then
+    # Skip blanks, comments, and pip options (-r, -e, --hash continuations)
+    r_deps=$(awk '{sub(/\r$/, "")} NF && $1 !~ /^[#-]/ {c++} END{print c+0}' "$full")
+    manifest_deps=$((manifest_deps + r_deps))
+    continue
+  fi
   case "$base" in
     package.json)
       if [ -n "$JS_BIN" ]; then
@@ -183,10 +204,25 @@ while IFS= read -r mf; do
         ' "$full" 2>/dev/null || echo "0 0")"
         manifest_deps=$((manifest_deps + ${counts%% *}))
         package_scripts=$((package_scripts + ${counts##* }))
+      else
+        echo "Warning: $mf not counted (needs node or bun)" >&2
       fi
       ;;
     Cargo.toml)
-      c_deps=$(awk '/^\[(dev-|build-)?dependencies\]/{f=1;next}/^\[/{f=0} f && /^[A-Za-z0-9_-]+[[:space:]]*=/{c++} END{print c+0}' "$full")
+      # Counts [dependencies] keys (including name.workspace = true) and [dependencies.name] tables
+      c_deps=$(awk '
+        /^\[/ {
+          f = ($0 ~ /^\[(target\..*\.)?(dev-|build-)?dependencies\]/)
+          if ($0 ~ /^\[(target\..*\.)?(dev-|build-)?dependencies\.[^]]+\]/) c++
+          next
+        }
+        f && /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*[[:space:]]*=/ {
+          name = $0; sub(/[.=[:space:]].*/, "", name)
+          if (name != last) c++
+          last = name
+        }
+        END { print c+0 }
+      ' "$full")
       manifest_deps=$((manifest_deps + c_deps))
       ;;
     go.mod)
@@ -201,14 +237,12 @@ while IFS= read -r mf; do
         }
         in_arr {
           line=$0
-          if (index(line, "]") > 0) {
-            sub(/\].*$/, "", line)
-            in_arr=0
-          }
-          while (match(line, /"[^"]+"|\x27[^\x27]+\x27/)) {
+          # Remove each string before looking for the closing bracket: extras like "x[y]" contain one
+          while (match(line, /"[^"]+"|\047[^\047]+\047/)) {
             c++
-            line = substr(line, RSTART + RLENGTH)
+            line = substr(line, 1, RSTART - 1) substr(line, RSTART + RLENGTH)
           }
+          if (index(line, "]") > 0) in_arr=0
         }
         END { print c+0 }
       ' "$full")

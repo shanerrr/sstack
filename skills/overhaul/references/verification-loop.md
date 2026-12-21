@@ -5,9 +5,9 @@ Reference for Phase 4 of `/overhaul`. Combines real-artifact proof and decision-
 ## Shared rules
 
 - **Strict verification funnel**: never launch Layer `N+1` until Layer `N` is 100% green (`Layer 0` → `Layer 1` → `Layer 2` → `Layer 3` → `Layer 4`).
-- **Independence**: authors never grade their own rewrite. Layers 2, 3, and 4 run in fresh subagents (or sequential fresh sessions if subagents are unavailable; state any independence gap explicitly).
+- **Independence**: authors never grade their own rewrite. Layers 2, 3, and 4 run in fresh subagents (or, without subagents, as separate sequential passes by you; state the independence gap explicitly).
 - **Real artifacts over proxies**: a green compile, lint, or self-report is never proof. Every pass rests on observed runtime or command output saved under `<run-dir>/evidence/` or `<run-dir>/logs/`. Redirect verbose diffs and logs to files and read failures/summaries only.
-- **Working-tree integrity**: verification subagents read the repository without modifying it and run triggers or mutations only in disposable scratch copies under `<run-dir>/scratch/`. Confirm unchanged repo state (`git status --short` + `git diff`) before and after each layer.
+- **Working-tree integrity**: verification subagents read the repository without modifying it and run triggers or mutations only in disposable scratch copies under `<scratch>` = `${TMPDIR:-/tmp}/overhaul-<slug>/`, outside the repo so old builds can't pick up its current dependencies. Confirm unchanged repo state (`git status --short` + `git diff`) before and after each layer.
 - **No weakened tests or gates**: a fix commit that edits an existing test names the finding or approved blueprint clause requiring it. Deleting assertions or loosening gates to pass fails the round.
 - **Readability > golf**: a diff that shrinks LOC by making control flow cryptic fails Standards review.
 - **Repo policy**: honor the repository's configured subagent effort and external-peer policy (e.g. `AGENTS.md`, `docs/agents/cross-model.json` when present).
@@ -16,20 +16,20 @@ Reference for Phase 4 of `/overhaul`. Combines real-artifact proof and decision-
 
 Run before spending tokens on fresh verification subagents:
 
-1. **Dead-code & hygiene re-scan**: run `bash <skill-dir>/scripts/scan.sh <target> <run-dir>/scans/after` and any stack dead-code analyzer. Confirm zero newly orphaned exports, files, dependencies, or scripts remain.
+1. **Dead-code & hygiene re-scan**: run `bash <skill-dir>/scripts/scan.sh <target> <run-dir>/scans/after` and any stack dead-code analyzer. Confirm zero newly orphaned exports, files, dependencies, or scripts remain. If code moved out of `<target>`, scan its nearest common parent at both commits instead, so moves don't look like deletions.
 2. **Supply-chain & secret check** (especially after tool/dep/config/CI edits): confirm lockfile is consistent with manifests, scan the diff (`git diff <BASE_SHA>`) for accidentally introduced secrets/tokens/keys, and verify any edited CI workflows use least-privilege permissions.
-3. **Full gate bare**: run typecheck, lint, build, and the full test suite bare (redirecting verbose output to `<run-dir>/logs/gate.log`, checking exit status and any failure lines). Proceed to Layer 1 only when every check exits 0.
+3. **Full gate bare**: run typecheck, lint, build, and the full test suite bare (redirecting verbose output to `<run-dir>/logs/gate.log`, checking exit status and any failure lines). Proceed to Layer 1 only when every check exits 0, or shows only the baseline failures the user accepted in `blueprint.md`.
 
 ## Layer 1: Real-artifact proof, baseline delta, and mutation check
 
 1. **After-scoreboard**: compare `scans/before/scoreboard.txt` vs `scans/after/scoreboard.txt`, plus gate time, test count/runtime, and bundle/perf/cost numbers measured under matching conditions. Explain every measured number (what limits it; rule out measurement artifacts). Any regression—including net code or doc growth—needs an evidenced justification in `blueprint.md`/`decisions.tsv` or a fix before continuing.
-2. **Exit predicate check**: evaluate every predicate in `blueprint.md` directly against the built/running artifact, not a mock or summary. Verdict per predicate: `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE`. Anything other than `VERIFIED` blocks completion.
-3. **Surviving-contract equivalence**: for contracts marked surviving in `blueprint.md`, export `BASE_SHA` into `<run-dir>/scratch/base` (`git archive <BASE_SHA> | tar -x -C "<run-dir>/scratch/base"`), run old and new builds on identical inputs and seeded state, and diff observable outputs (masking only run-variant fields like clocks/UUIDs).
+2. **Exit predicate check**: evaluate every predicate in `blueprint.md` directly against the built/running artifact, not a mock or summary. Verdict per predicate: `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE`. Tick each box in `blueprint.md` as it verifies. Anything other than `VERIFIED` blocks completion.
+3. **Surviving-contract equivalence**: for contracts marked surviving in `blueprint.md`, export `BASE_SHA` into `<scratch>/base` (`mkdir -p` it, then `git archive <BASE_SHA> | tar -x -C "<scratch>/base"`), install its own dependencies, run old and new builds on identical inputs and seeded state, and diff observable outputs (masking only run-variant fields like clocks/UUIDs).
 4. **Targeted mutation / break testing**: over every condition, guard, filter, state transition, and fallback chain added or rewritten—and over any new check/lever built—inject single-clause breaks in a disposable scratch copy (using the repo's mutation runner such as `scripts/mutate.ts` if present, or a minimal scratch runner that applies one break per clean copy and executes the narrowest covering test command). Include clause deletions, boundary shifts (`<` vs `<=`, `±1`), and `??`/`||` fallback swaps. Every surviving break (silent pass) is pinned by a new test or explicitly proved equivalent in `decisions.tsv`. Save results to `<run-dir>/evidence/mutation.md`.
 
 ## Layer 2: Independent QA loop
 
-If a `qa` skill is installed, have the fresh QA subagent load and follow it. Otherwise, give the fresh QA subagent this standalone protocol:
+If a `qa` skill is installed, have the fresh QA subagent load and follow it with item 1's inputs, then apply items 5–6. Otherwise, give the fresh QA subagent this standalone protocol:
 
 1. **Inputs**: fixed point `BASE_SHA`, spec `<run-dir>/blueprint.md`, startup/build commands, scratch state paths, and `<run-dir>/evidence/mutation.md`. Provide **no implementation summary and no suggested verdict**.
 2. **Scenarios before launching**: write `<run-dir>/evidence/qa-scenarios.md` mapping every blueprint requirement, every intentional break, every surviving-contract regression flow, unhappy paths (empty/invalid input, double-submit, mid-action cancel, cold start), boundary/data attacks (0/1/many, unicode/quotes/newlines), CRUD persistence across restarts, and invariants (*never* and *always*).
@@ -43,14 +43,14 @@ If a `qa` skill is installed, have the fresh QA subagent load and follow it. Oth
 Start Layer 3 only after Layer 2 QA has zero fails. If a `code-review` skill is installed, load and follow it with `BASE_SHA` and `<run-dir>/blueprint.md`. Otherwise, run this standalone protocol:
 
 1. **Collect full diff**: write `git diff <BASE_SHA>` plus untracked files to `<run-dir>/evidence/review.patch` and verify it is non-empty.
-2. **Three fresh parallel read-only readers** (each capped at <400 words, citing `file:line`, severity `P0`–`P3`, and concrete trigger/symptom; write reports to `<run-dir>/evidence/review-<axis>.md`):
+2. **Three fresh parallel read-only readers**, or one covering all three axes under ~1,500 production LOC (each capped at <400 words, citing `file:line`, severity `P0`–`P3`, and concrete trigger/symptom; write reports to `<run-dir>/evidence/review-<axis>.md`):
    - **Standards**: breaches of repo coding standards, Fowler smells, readability-hurting golf, leftover dead code/comments, or vacuous/weakened tests.
    - **Spec**: missing blueprint requirements, unapproved scope creep, or implementations contradicting `blueprint.md` (quoting exact blueprint lines).
    - **Adversarial**: how the change fails in production—races, partial writes, retries, boundary/auth/injection bugs, resource leaks, migration hazards, silent data loss.
 3. **Independent validation**: verify each reported finding against the real code/runtime (reject hallucinations and false positives before editing).
 4. **Disposition every verified finding (P0–P3)**:
    - Fix verified defects cleanly (structural `refactor:` fixes before behavioral test-first fixes).
-   - Escalate to the user with concrete options (`O1`/`O2`) only if a fix reverses an approved blueprint decision or originates outside the repo.
+   - Escalate to the user with concrete options (`O1`/`O2`) only if a fix changes something user-pinned, loosens the exit predicate, adds an unapproved irreversible risk, or originates outside the repo; amend the blueprint for any other departure.
    - Resolve local P3 tradeoffs with the strongest long-term option and log why in `decisions.tsv`.
 5. **Scoped follow-up verification (token-efficient)**:
    - Always use the previous reviewed commit as the fixed point—never re-review unchanged code from `BASE_SHA`.
@@ -67,7 +67,7 @@ Start Layer 3 only after Layer 2 QA has zero fails. If a `code-review` skill is 
    - skipped verification or unpinned surviving breaks,
    - leftover legacy seams, dead docs, unused configs, or half-migrated callers,
    - risky simplifications or subtle failure modes a human skimming the diff would miss.
-3. Include an **Attention** section in the Phase 5 report starting with `reviewed by <model or role>` followed by each flag pointing to specific rows, files, or commits (`No flags` is valid).
+3. Resolve flags with Layer 3 items 4–5, then include an **Attention** section in the Phase 5 report starting with `reviewed by <model or role>` followed by each flag pointing to specific rows, files, or commits (`No flags` is valid).
 
 ## Circuit breaker: Attack the premise
 

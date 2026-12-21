@@ -1,10 +1,10 @@
 {
   "name": "sstack",
   "displayName": "sstack",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Opinionated agent skills for context-engineered briefs, design-tree grilling, autonomous building, skeptical verification, architectural overhauls, canonical docs-backed code, clean shipping, and eval-driven skill forging.",
   "author": {
-    "name": "Shane Goonasekera",
+    "name": "sstack",
     "url": "https://github.com/shanerrr"
   },
   "license": "MIT",

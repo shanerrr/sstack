@@ -16,8 +16,10 @@ Let `<skill-dir>` be the directory containing this `SKILL.md` (with linter [`scr
 
 Classify the request into one of three modes:
 - **Create**: build a new skill from a repeated workflow or observed model failure mode.
-- **Audit / Modernize**: inspect an existing skill or skills directory for scaffolding debt, bloat, over-triggering, or host lock-in; report findings first on directory-wide audits, and refactor in place when asked.
+- **Audit / Modernize**: inspect an existing skill or skills directory for scaffolding debt, bloat, over-triggering, or host lock-in; report findings without editing, and refactor in place only when asked.
 - **Prune (post-model-upgrade)**: test an existing skill against a newer model's baseline and delete rules that became no-ops.
+
+With no request, run a read-only **Audit** of the current repo's skills directory (`skills/`, or the host's project skills folder); if there is none, ask for a target.
 
 ## Process
 
@@ -41,10 +43,12 @@ Read [`references/rubric.md`](references/rubric.md) in full as the sole authorin
 
 ### 4. Validate & verify delta
 
+A read-only audit skips this step: it is done when the lint results and evidence-backed findings are reported.
+
 1. Run `bash <skill-dir>/scripts/lint-skill.sh <target-path>` until zero errors remain (and resolve or justify every warning).
 2. Verify behavior against your 3 eval scenarios (ideally in a fresh subagent context) to confirm the skill improves over baseline without over-triggering.
 
-*Done when*: `lint-skill.sh` exits 0, every rule in the skill maps to a real non-baseline behavior, and the lint/eval results are reported concisely.
+*Done when* (for any run that edits skills): `lint-skill.sh` exits 0, every rule in the skill maps to a real non-baseline behavior, and the lint/eval results are reported concisely.
 
 ## Output
 
