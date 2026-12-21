@@ -1,6 +1,6 @@
 ---
 name: canonical
-description: "Refine or review code to the canonical, performant pattern from live official docs. Use when verifying non-trivial implementations or integrating fast-moving frameworks, packages, or APIs."
+description: "Refine or review code to the canonical, performant pattern from live official docs. Use when integrating fast-moving frameworks, packages, or APIs, or when asked to modernize code or match current best practice."
 argument-hint: "[file, diff, symbol, or 'review']"
 license: MIT
 ---
@@ -17,7 +17,7 @@ license: MIT
 
    Keep only **material** doc-backed, performance, structural, or correctness gains; if none exist, report **Canonical** with verified versions and stop.
 4. **Apply and verify (or report)**:
-   - **Apply**: edit within scope and run relevant typecheck, lint, test, or benchmark checks until **green** (revert edits that fail checks, keep existing tests/types intact, and state any verification gap). Pause for approval before breaking external contracts, altering schemas/migrations, adding dependencies, or widening into a multi-module rewrite.
+   - **Apply**: edit within scope and run relevant typecheck, lint, test, or benchmark checks until **green** (undo only your own edits that fail checks, never a whole file the user may have changed; keep existing tests/types intact, and state any verification gap). Pause for approval before breaking external contracts, altering schemas/migrations, adding dependencies, or widening into a multi-module rewrite.
    - **Review**: output concrete replacement code and leave files untouched.
 
 ## Output

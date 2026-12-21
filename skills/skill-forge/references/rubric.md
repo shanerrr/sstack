@@ -28,7 +28,7 @@ Use this rubric when authoring, auditing, or pruning any skill in `skill-forge`.
 ## 4. Model-upgrade pruning checklist
 
 When a new flagship model ships, run this 5-question cut on existing skills:
-1. Does the new model pass our 3 eval prompts *without* this skill? If yes, retire the skill.
+1. Does the new model pass our 3 eval prompts *without* this skill? If yes, recommend retiring the skill; delete it only once the user agrees and it is committed.
 2. Which guardrails or ceremony steps (forced todo schemas, step-by-step micro-plans, redundant self-checks) no longer change the outcome? Delete them outright.
 3. Are any instructions fighting the model's native adaptive thinking or causing over-delegation on trivial tasks? Soften or remove them.
 4. Are there hardcoded tool names, paths, or model slugs from an earlier harness? Replace with portable capability phrasing.

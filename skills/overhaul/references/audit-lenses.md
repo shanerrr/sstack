@@ -48,7 +48,7 @@ Every finding requires:
 - Observable symptom or measurable payoff (LOC/concept deletion, change amplification, cognitive load, unknown unknowns, latency/cost, or defect risk),
 - Checkable done-criterion.
 
-Drop structural preferences with no observable symptom. **`Healthy` is a valid verdict**: if every lens group comes back healthy or minor-only, report `Healthy` and stop before Phase 2.
+Drop structural preferences with no observable symptom. **`Healthy` is a valid verdict**: if every lens group comes back healthy or minor-only, report `Healthy` and stop before Phase 2. With a supplied contract, `Healthy` also requires its acceptance checks to pass already. Name any branch, worktree, or stash left behind.
 
 ## Research, invention, and dependency vetting
 

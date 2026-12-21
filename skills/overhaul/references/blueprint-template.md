@@ -7,8 +7,11 @@ Reference for Phase 2 and Phase 5 of `/overhaul`. Keep the blueprint scannable i
 ```markdown
 # Overhaul Blueprint: <target>
 
-- **Base commit**: `<BASE_SHA>`
+- **Base / branch / checkout / stash**: `<BASE_SHA>` / `<branch>` / `<worktree path>` / `<stash SHA and contents, or none>`
+- **Approval**: pending | approved `<date>` (with any edits the user asked for) | closed `<date>` (set at the final report or any early exit, so a later run doesn't resume it)
+- **Baseline gate**: pass | fail (repair it in the first commit, or list the failures the user accepts; the gate then means no new failures, so compare with the baseline log instead of chaining on exit status)
 - **Compatibility mode**: `Clean-break` | `Production-safe`
+- **Source contract**: none | `<run-dir>/contract.md` (workers and evaluators see only this blueprint, so copy its non-goals, constraints, and settled decisions here and its acceptance checks into the exit predicate; flag any decision you propose to change, with evidence)
 - **External consumers**: none | `<repos/clients>`
 - **Greenfield sketch (3–5 modules)**: <one-line list of target modules and single owners>
 
@@ -37,6 +40,7 @@ Reference for Phase 2 and Phase 5 of `/overhaul`. Keep the blueprint scannable i
 - **Intentional breaks (QA/Spec verify new behavior)**: <changed routes, schemas, flags, removed legacy paths>
 
 ## 5. Sequenced verifiable waves
+Every wave must land green: migrate the callers it breaks, and replace then delete the tests it orphans, in that wave. Waves 3 and 4 cover what remains.
 - [ ] Wave 1 (Subtract): <deletions, dead code/deps/docs>
 - [ ] Wave 2 (Schemas & boundaries): <single-source-of-truth types, schemas, ADRs>
 - [ ] Wave 3 (Rewrite & migrate): <core rewrite, glue collapse, caller migration, legacy deletion>
@@ -47,7 +51,16 @@ Reference for Phase 2 and Phase 5 of `/overhaul`. Keep the blueprint scannable i
 - <none | explicit prod/data step + required backup/PITR check + separate approval gate>
 ```
 
-## Phase 5: Before / After Scoreboard
+## Phase 5: Final report
+
+- **Verdict**: `VERIFIED`, or `NOT VERIFIED` / `INCONCLUSIVE` only on a blocked or dead-end early exit
+- **Scoreboard**: the before/after table below
+- **What changed**: deletions, layer collapses, rewrites, schema/contract resets, tool/CI swaps, ADRs
+- **Verification record**: every QA and review verdict line, with finding dispositions
+- **Decision trail and Attention**: paths to the kept run files, plus Layer 4 flags naming the reviewer model or role
+- **Open items**: blocked scenarios, pending human decisions, and any stash to restore
+
+### Before / after scoreboard
 
 ```markdown
 | Metric | Before (`<BASE_SHA>`) | After (`<HEAD>`) | Delta | Notes |
