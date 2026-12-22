@@ -53,8 +53,7 @@ Inside the overhaul scope, this overrides default "surgical changes" and "nothin
    - **Clean-break** (pre-production or internal-only): reset schemas and contracts outright.
    - **Production-safe** (live external API or persisted user data): external contracts and live data get expand-contract migrations, backups, and reversible rollouts.
 5. Run `bash <skill-dir>/scripts/scan.sh <target> <run-dir>/scans/before`. Beside its scoreboard, record the required gate command, result, and runtime, test count and runtime, and key bundle/perf/cost numbers.
-6. Where a contract that must survive has no coverage, commit characterization tests (`tdd`) as `test:` before structural edits.
-7. Log a `start` row citing `BASE_SHA`, branch, checkout path, and any stash.
+6. Log a `start` row citing `BASE_SHA`, branch, checkout path, and any stash.
 
 ### Phase 1: Audit and research
 
@@ -74,6 +73,7 @@ Record the approval and any edits in the file, now the authoritative spec. Run P
 
 Execute the waves in order, checking each off in `blueprint.md`:
 
+0. **Pin**: where a contract the blueprint marks surviving lacks coverage, commit characterization tests (`tdd`) as `test:`.
 1. **Subtract**: delete dead code, dependencies, wrappers, tools, docs, and approved zombie features in dedicated commits.
 2. **Schemas and boundaries**: one source-of-truth type per boundary, with illegal states unrepresentable. Update ADRs and glossary when concepts shift.
 3. **Rewrite and migrate**: encode recurring invariants as types, checks, or lint rules.

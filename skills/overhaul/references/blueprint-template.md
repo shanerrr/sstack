@@ -41,6 +41,7 @@ Reference for Phase 2 and Phase 5 of `/overhaul`. Keep the blueprint scannable i
 
 ## 5. Sequenced verifiable waves
 Every wave must land green: migrate the callers it breaks, and replace then delete the tests it orphans, in that wave. Waves 3 and 4 cover what remains.
+- [ ] Wave 0 (Pin): <characterization tests for surviving contracts lacking coverage, or "already covered">
 - [ ] Wave 1 (Subtract): <deletions, dead code/deps/docs>
 - [ ] Wave 2 (Schemas & boundaries): <single-source-of-truth types, schemas, ADRs>
 - [ ] Wave 3 (Rewrite & migrate): <core rewrite, glue collapse, caller migration, legacy deletion>
