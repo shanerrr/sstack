@@ -84,6 +84,9 @@ skill "$D" 'Run `x --model claude-opus-4-5`';      lint "model slug in code" 0 1
 skill "$D" body; mkdir "$S/agents"; printf 'policy:\n  allow_implicit_invocation: false\n' > "$S/agents/openai.yaml"
 lint "openai.yaml policy mismatch" 1 0
 skill "$D" body; mkdir "$S/references/deep"; echo x > "$S/references/deep/a.md";  lint "nested references" 0 1
+skill "$D" body; echo 'You MUST x. NEVER y. DO NOT z.' > "$S/references/ok.md";  lint "shouting in reference" 0 1
+skill "$D" body; echo 'Avoid `MUST`, `NEVER`, `ALWAYS`.' > "$S/references/ok.md";  lint "quoted shouting in reference" 0 0
+skill "$D" body; echo 'Run `x --model claude-opus-4-5`' > "$S/references/ok.md";  lint "model slug in reference" 0 1
 skill "$D" 'See [r](references/ok.md)'; awk '{printf "%s\r\n", $0}' "$S/SKILL.md" > "$T/crlf"; mv "$T/crlf" "$S/SKILL.md"
 lint "CRLF" 0 0
 
@@ -123,6 +126,13 @@ scan "python extras" "manifest_deps=4 " manifest_deps
 printf '[package]\nname = "x"\n[dependencies]\na = "1"\nb.workspace = true\nb.optional = true\n[dependencies.c]\nversion = "1"\n[dev-dependencies]\nd = "1"\n' > "$T/repo/pyproject.toml"
 mv "$T/repo/pyproject.toml" "$T/repo/Cargo.toml"
 scan "cargo tables" "manifest_deps=4 " manifest_deps
+
+rm "$T/repo/Cargo.toml"
+printf '[tool.poetry]\nname = "x"\n[tool.poetry.dependencies]\npython = "^3.12"\na = "^1"\n"b.c" = {version = "^1"}\n[tool.poetry.dependencies.d]\nversion = "1"\n[tool.poetry.group.dev.dependencies]\ne = "*"\n[tool.poetry.scripts]\nx = "x:main"\n' > "$T/repo/pyproject.toml"
+scan "poetry tables" "manifest_deps=4 " manifest_deps
+rm "$T/repo/pyproject.toml"
+printf 'module x\n\nrequire (\n\ta.b/c v1.0.0\n\t// note here\n\td.e/f v1.0.0 // indirect\n)\nrequire g.h/i v1.0.0\nrequire j.k/l v1.0.0 // indirect\n' > "$T/repo/go.mod"
+scan "go direct requirements only" "manifest_deps=2 " manifest_deps
 
 rm -r "$T/repo"; mkdir -p "$T/repo/spec" "$T/repo/src/test" "$T/repo/latest"
 echo x > "$T/repo/spec/a.rb"; echo x > "$T/repo/src/test/B.java"; echo x > "$T/repo/latest/app.js"

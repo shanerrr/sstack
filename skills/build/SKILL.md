@@ -32,7 +32,7 @@ Apply without ceremony:
 
 ### 1. Frame, baseline, and contracts
 
-**Resuming** (after compaction, a crash, or a restart): look for an unfinished `${TMPDIR:-/tmp}/build-*-state.md` naming this repo, branch, and goal. If one matches, re-read it and its contract, check it against `git log <BASE_SHA>..HEAD`, and continue from the recorded phase and first unchecked slice. Dirty paths not recorded as pre-existing may be a half-finished slice or new user edits: finish the ones that clearly belong to the current slice and ask about the rest. With no match, start fresh:
+**Resuming** (after compaction or a restart): look for an unfinished `.sstack/build/*/state.md` at the repo root naming this branch and goal. If one matches, follow [`references/resume.md`](references/resume.md). With no match, start fresh:
 
 1. Restate the goal, lane, and smallest plan in 3–5 lines:
    - **Investigate**: read-only diagnosis (make zero code edits; skip Phases 2–3 and report root cause + evidence).
@@ -41,29 +41,29 @@ Apply without ceremony:
 2. For code-changing lanes (`Build / Fix`, `Refactor`):
    - On the default branch or a detached HEAD, create a feature branch matching repo conventions (`git switch -c` carries uncommitted edits over); on another goal's branch, ask whether to stack. Then record `BASE_SHA` (`git rev-parse HEAD`).
    - Record any paths already dirty in `git status --short --untracked-files=all` as **pre-existing**: the user's work, left exactly as it is, staged or not. If a slice must edit one, ask first, including whether their edits may be committed with it; once approved, drop it from the list.
-   - Keep the contract separate from generator state so no implementation framing reaches the evaluator:
-     - **Contract**: reuse the supplied spec/`grill` contract path directly, or write an immutable contract at `${TMPDIR:-/tmp}/build-<slug>-contract.md` preserving `Goal`, `Non-goals`, `Constraints`, `Default-FAIL acceptance checks`, and `Proof surface`.
-     - **Generator state**: write `${TMPDIR:-/tmp}/build-<slug>-state.md` holding the repo path, goal, `BASE_SHA`, branch, pre-existing dirty paths, lane, contract path, settled decisions, a slice checklist, and the current phase and verification round. Update it after each slice and round, and mark it finished at handoff. If the filename already belongs to another repo or goal, change the slug.
+   - Append `.sstack/` to `$(git rev-parse --git-path info/exclude)` and create `<run-dir>` = `<repo>/.sstack/build/<slug>/`. Keep the contract separate from generator state:
+     - **Contract**: reuse a spec already in the repo; otherwise copy the supplied contract unchanged to `<run-dir>/contract.md`, or write an immutable one there with `Goal`, `Non-goals`, `Constraints`, `Default-FAIL acceptance checks`, and `Proof surface`.
+     - **Generator state**: write `<run-dir>/state.md` holding the goal, `BASE_SHA`, branch, pre-existing dirty paths, lane, contract path, settled decisions, a slice checklist, and the current phase and verification round. Update it after each slice and round; mark it finished at handoff. If another goal owns the folder, change the slug.
 
 *Done when*: lane and plan are stated (and for code-changing lanes, `BASE_SHA`, branch, contract path, and state file exist).
 
 ### 2. Verifiable slice loop
 
-Break non-trivial work into small, independently verifiable slices (a trivial mechanical or doc edit may be one slice):
+Break work into small, independently verifiable slices:
 
-- **TDD / Characterization**: write failing behavioral tests at the affected seam for new behavior or bug fixes (`tdd` if installed). For refactors without coverage, pin current behavior with characterization tests in a dedicated `test:` commit first, then commit structural edits as `refactor:` with existing tests untouched.
-- **Adaptive delegation**: keep tightly coupled single-slice edits in one owner; spawn **fresh subagents** for parallel disjoint slices, bulky reads/investigations, or heavy logs—pass only the goal, file pointers, contract path, slice scope, and pre-existing paths to leave alone. They edit and run focused checks; you gate and commit.
+- **TDD / Characterization**: for new behavior or bug fixes, load and follow `tdd` (if installed): write a behavioral test at the affected seam, watch it fail for the expected reason, and record that command and failure in the state file before implementing. Docs, config, mechanical, and behavior-preserving edits are exempt; if a test is impractical, record why and the substitute check. For refactors without coverage, pin current behavior with characterization tests in a dedicated `test:` commit first, then commit structural edits as `refactor:` with existing tests untouched.
+- **Adaptive delegation**: keep tightly coupled single-slice edits in one owner; spawn **fresh subagents** for parallel disjoint slices, bulky reads/investigations, or heavy logs—pass only the goal, file pointers, contract path, slice scope, pre-existing paths to leave alone, and the TDD rule above. They edit, run focused checks, and return the failing and passing runs; you record, gate, and commit.
 - **Docs alignment**: when integrating fast-moving frameworks, SDKs, or APIs, load and follow `canonical` (if installed) to verify current patterns before finalizing.
 - **Slice gate & commit**: run focused checks during iteration; run the repository's required gate bare and chain the commit with `&&` so a red check stops it. If the user had paths staged, commit only yours: `git add` new files, `git commit … -- <slice paths>`, then `git add` them again in case a hook reformatted them. Land small, logical commits referencing any active issue (`#N`, `TEAM-123`).
 
-*Done when*: every slice in the state file is committed, the required repo gate passes bare, and `git status --short --untracked-files=all` lists only pre-existing paths or new user edits.
+*Done when*: every slice in the state file is committed with its failing run or exemption recorded, the required repo gate passes bare, and `git status --short --untracked-files=all` lists only pre-existing paths or new user edits.
 
 ### 3. Independent skeptical verification
 
 Never self-certify a non-trivial change in the context that wrote it. A trivial mechanical or doc fix may skip this phase once repo checks pass; note why in Phase 4.
 
 1. Spawn a fresh, read-only subagent with the repo path, `BASE_SHA`, the **Contract path** (not the generator state file), any pre-existing dirty paths (as out of scope), and any running preview URL/startup command—with **no implementation summary and no suggested verdict**. Have it load and follow `verify` via the host's skill mechanism (or read sibling `../verify/SKILL.md`); if `verify` is unavailable, instruct it inline to run Default-FAIL read-only evaluation on real artifacts. (If the host lacks subagents, run `verify` yourself and state the independence gap.)
-2. For high-risk, multi-module, or security-sensitive diffs, also run independent `qa` and `code-review` passes when installed.
+2. For high-risk, multi-module, or security-sensitive diffs, also run independent `qa` and `code-review` passes when installed; `verify` still owns spec fidelity.
 3. **Disposition every finding**:
    - Verified defect or spec gap → fix test-first, commit, and re-run `verify` (passing `BASE_SHA` and any user-approved criterion changes, plus the failed criteria and fix range for a scoped re-check).
    - If two verification rounds fail on the same premise, stop patching, invoke **Attack-the-premise**, and reassess (or escalate to the user if blocked).
@@ -76,5 +76,5 @@ Never self-certify a non-trivial change in the context that wrote it. A trivial 
 Report briefly (lead with what changed for the user):
 - **Goal & commits**: branch, `BASE_SHA..HEAD`, and slice commits
 - **Verification**: `verify` verdict line + observed evidence per check (and any `qa`/`code-review` verdicts or trivial-skip note)
-- **Decisions, artifacts & open items**: notable tradeoffs, temp contract/state paths created (so `ship-clean` can remove them), pre-existing paths left uncommitted (so `ship-clean` leaves them alone), and any blocked checks or user questions
+- **Decisions, artifacts & open items**: notable tradeoffs, `<run-dir>` and pre-existing uncommitted paths (`ship-clean` needs both), and any blocked checks or user questions
 - **Next step**: leave tracker issues open until merged; suggest invoking `ship-clean` using the host's skill syntax.

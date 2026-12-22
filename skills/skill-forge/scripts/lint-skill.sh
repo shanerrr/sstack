@@ -91,6 +91,46 @@ strip_spans() {
   '
 }
 
+# Count shouted words in prose (stdin).
+count_shouting() {
+  awk '
+    BEGIN { count = 0 }
+    {
+      line = $0
+      # Normalize non-word punctuation to spaces while keeping uppercase tokens intact
+      gsub(/[^A-Za-z0-9_]+/, " ", line)
+      # Count "DO NOT" phrases first and remove them so tokens are not double-counted
+      while (match(line, /(^| )DO NOT( |$)/)) {
+        count++
+        line = substr(line, 1, RSTART - 1) " " substr(line, RSTART + RLENGTH)
+      }
+      n = split(line, words, / +/)
+      for (i = 1; i <= n; i++) {
+        if (words[i] == "CRITICAL" || words[i] == "MUST" || words[i] == "NEVER" || words[i] == "ALWAYS" || words[i] == "FORBIDDEN") {
+          count++
+        }
+      }
+    }
+    END { print count }
+  '
+}
+
+# Print vendor model slugs found in stdin, modern and legacy, one per line.
+find_slugs() {
+  awk '
+    {
+      # Pad with spaces so boundary checks do not consume adjacent delimiters
+      line = " " $0 " "
+      while (match(line, /(^|[^A-Za-z0-9_-])(claude-(3([.-][0-9])?-(opus|sonnet|haiku)|(opus|sonnet|haiku|fable)-[0-9])([a-z0-9.-]*[a-z0-9])?|gpt-[45]([a-z0-9.-]*[a-z0-9])?|gemini-[2-9]([a-z0-9.-]*[a-z0-9])?|o[134](-mini|-preview|-pro)?)([^A-Za-z0-9_-]|$)/)) {
+        hit = substr(line, RSTART, RLENGTH)
+        gsub(/^[^a-z0-9]+|[^a-z0-9]+$/, "", hit)
+        if (hit != "") print hit
+        line = substr(line, RSTART + RLENGTH - 1)
+      }
+    }
+  '
+}
+
 # Report file pointers in one markdown file that do not resolve.
 # Usage: check_pointers <skill-root> <file relative to root> <raw text>
 check_pointers() {
@@ -303,53 +343,29 @@ lint_one() {
     [ -f "$ref" ] && check_pointers "$abs_dir" "references/${ref##*/}" "$(tr -d '\r' < "$ref")"
   done
 
-  # 5. Aggressive shouting / over-triggering check (non-consuming token scan)
-  local shout_count
-  shout_count="$(printf '%s\n' "$body_prose" | awk '
-    BEGIN { count = 0 }
-    {
-      line = $0
-      # Normalize non-word punctuation to spaces while keeping uppercase tokens intact
-      gsub(/[^A-Za-z0-9_]+/, " ", line)
-      # Count "DO NOT" phrases first and remove them so tokens are not double-counted
-      while (match(line, /(^| )DO NOT( |$)/)) {
-        count++
-        line = substr(line, 1, RSTART - 1) " " substr(line, RSTART + RLENGTH)
-      }
-      n = split(line, words, / +/)
-      for (i = 1; i <= n; i++) {
-        if (words[i] == "CRITICAL" || words[i] == "MUST" || words[i] == "NEVER" || words[i] == "ALWAYS" || words[i] == "FORBIDDEN") {
-          count++
-        }
-      }
-    }
-    END { print count }
-  ')"
-  if [ "${shout_count:-0}" -ge 3 ]; then
-    warn "High aggressive-shouting density ($shout_count occurrences of CRITICAL/MUST/NEVER/ALWAYS/FORBIDDEN/DO NOT); prefer positive phrasing + rationale"
-  else
-    ok "low shouting density ($shout_count)"
-  fi
-
-  # 6. Hardcoded vendor model slug check (modern + legacy slugs, optional suffix)
-  local slug_hits
-  slug_hits="$(printf '%s\n' "$norm" | awk '
-    {
-      # Pad with spaces so boundary checks do not consume adjacent delimiters
-      line = " " $0 " "
-      while (match(line, /(^|[^A-Za-z0-9_-])(claude-(3([.-][0-9])?-(opus|sonnet|haiku)|(opus|sonnet|haiku|fable)-[0-9])([a-z0-9.-]*[a-z0-9])?|gpt-[45]([a-z0-9.-]*[a-z0-9])?|gemini-[2-9]([a-z0-9.-]*[a-z0-9])?|o[134](-mini|-preview|-pro)?)([^A-Za-z0-9_-]|$)/)) {
-        hit = substr(line, RSTART, RLENGTH)
-        gsub(/^[^a-z0-9]+|[^a-z0-9]+$/, "", hit)
-        if (hit != "") print hit
-        line = substr(line, RSTART + RLENGTH - 1)
-      }
-    }
-  ' || true)"
-  if [ -n "$slug_hits" ]; then
-    warn "Hardcoded vendor model slugs found (prefer effort/role tiers): $(printf '%s' "$slug_hits" | tr '\n' ' ')"
-  else
-    ok "no hardcoded vendor model slugs"
-  fi
+  # 5-6. Shouting and hardcoded model slugs, in SKILL.md and each reference file
+  local rel text shout_count slug_hits shouting=0 slugs=0
+  for ref in "$abs_dir/SKILL.md" "$abs_dir"/references/*.md; do
+    [ -f "$ref" ] || continue
+    rel="${ref#"$abs_dir"/}"
+    text="$(tr -d '\r' < "$ref")"
+    if [ "$rel" = "SKILL.md" ]; then
+      shout_count="$(printf '%s\n' "$body_prose" | count_shouting)"
+    else
+      shout_count="$(printf '%s\n' "$text" | strip_fences | strip_spans | count_shouting)"
+    fi
+    if [ "${shout_count:-0}" -ge 3 ]; then
+      warn "High aggressive-shouting density in $rel ($shout_count occurrences of CRITICAL/MUST/NEVER/ALWAYS/FORBIDDEN/DO NOT); prefer positive phrasing + rationale"
+      shouting=1
+    fi
+    slug_hits="$(printf '%s\n' "$text" | find_slugs)"
+    if [ -n "$slug_hits" ]; then
+      warn "Hardcoded vendor model slugs in $rel (prefer effort/role tiers): $(printf '%s' "$slug_hits" | tr '\n' ' ')"
+      slugs=1
+    fi
+  done
+  [ "$shouting" -eq 0 ] && ok "low shouting density"
+  [ "$slugs" -eq 0 ] && ok "no hardcoded vendor model slugs"
 
   # 7. agents/openai.yaml parity check (ignoring commented lines)
   local oai="$dir/agents/openai.yaml"

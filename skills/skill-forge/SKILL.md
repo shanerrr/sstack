@@ -19,7 +19,7 @@ Classify the request into one of three modes:
 - **Audit / Modernize**: inspect an existing skill or skills directory for scaffolding debt, bloat, over-triggering, or host lock-in; report findings without editing, and refactor in place only when asked.
 - **Prune (post-model-upgrade)**: test an existing skill against a newer model's baseline and delete rules that became no-ops.
 
-With no request, run a read-only **Audit** of the current repo's skills directory (`skills/`, or the host's project skills folder); if there is none, ask for a target.
+A target with no verb ("all my skills", a path) means a read-only **Audit** of it. With no target, or an unspecific one, audit the current repo's skills directory (`skills/`, or the host's project skills folder); if there is none, ask. State which skills were covered.
 
 ## Process
 
@@ -53,5 +53,6 @@ A read-only audit skips this step: it is done when the lint results and evidence
 ## Output
 
 - **Lint summary**: exit status and resolved warnings from `lint-skill.sh`
-- **Design / pruning delta**: what was added, moved to `references/` or `scripts/`, or deleted as dead-weight scaffolding
-- **Eval scenarios**: the 3 prompts (typical, edge, negative) and baseline vs. skill result (or how to run them if offline/unrun)
+- **Findings** (audit): most severe first, each with `file:line`, evidence (reproduced, or from reading only), and the smallest fix; then a one-line verdict per skill, including healthy ones
+- **Design / pruning delta** (edits only): what was added, moved to `references/` or `scripts/`, or deleted as dead-weight scaffolding
+- **Eval scenarios** (optional for multi-skill audits): the 3 prompts (typical, edge, negative) and baseline vs. skill result (or how to run them if offline/unrun)

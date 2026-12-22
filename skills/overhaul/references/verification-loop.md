@@ -40,7 +40,7 @@ If a `qa` skill is installed, have the fresh QA subagent load and follow it with
 
 ## Layer 3: Three-axis independent code review
 
-Start Layer 3 only after Layer 2 QA has zero fails. If a `code-review` skill is installed, load and follow it with `BASE_SHA` and `<run-dir>/blueprint.md`. Otherwise, run this standalone protocol:
+Start Layer 3 only after Layer 2 QA has zero fails. Hand off only to an installed review skill that accepts a spec, passing `BASE_SHA` and `<run-dir>/blueprint.md`; hosts often ship a bug-only `code-review` under the same name, so check what it covers. Run every axis below that it does not cover (all three when none qualifies) with this standalone protocol:
 
 1. **Collect full diff**: write `git diff <BASE_SHA>` plus untracked files to `<run-dir>/evidence/review.patch` and verify it is non-empty.
 2. **Three fresh parallel read-only readers**, or one covering all three axes under ~1,500 production LOC (each capped at <400 words, citing `file:line`, severity `P0`–`P3`, and concrete trigger/symptom; write reports to `<run-dir>/evidence/review-<axis>.md`):

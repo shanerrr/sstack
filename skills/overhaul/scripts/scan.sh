@@ -226,11 +226,18 @@ while IFS= read -r mf; do
       manifest_deps=$((manifest_deps + c_deps))
       ;;
     go.mod)
-      g_deps=$(awk '/^require \(/{f=1;next}/^\)/{f=0} f && NF>=2 && $1 !~ /^\/\//{c++} /^require [A-Za-z0-9]/{c++} END{print c+0}' "$full")
+      g_deps=$(awk '/^require \(/{f=1;next}/^\)/{f=0} /\/\/ indirect/{next} f && NF>=2 && $1 !~ /^\/\//{c++} /^require [A-Za-z0-9]/{c++} END{print c+0}' "$full")
       manifest_deps=$((manifest_deps + g_deps))
       ;;
     pyproject.toml)
+      # ponytail: a package in both [project] and [tool.poetry.dependencies] counts twice; dedupe by name if that skews results
       p_deps=$(awk '
+        /^\[/ {
+          poetry = ($0 ~ /^\[tool\.poetry\.(group\.[^.]+\.|dev-)?dependencies\]/)
+          if ($0 ~ /^\[tool\.poetry\.(group\.[^.]+\.|dev-)?dependencies\.[^]]+\]/) c++
+          next
+        }
+        poetry && /^["A-Za-z0-9][^=]*=/ && !/^python[[:space:]]*=/ { c++ }
         /^[[:space:]]*dependencies[[:space:]]*=[[:space:]]*\[/ {
           in_arr=1
           sub(/^[^[]*\[/, "")
