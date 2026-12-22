@@ -32,7 +32,7 @@ Apply without ceremony:
 
 ### 1. Frame, baseline, and contracts
 
-**Resuming** (after compaction, a crash, or a restart): look for an unfinished `.sstack/build/*/state.md` at the repo root naming this branch and goal. If one matches, re-read it and its contract, check it against `git log <BASE_SHA>..HEAD`, and continue from the recorded phase and first unchecked slice. Dirty paths not recorded as pre-existing may be a half-finished slice or new user edits: finish the ones that clearly belong to the current slice and ask about the rest. With no match, start fresh:
+**Resuming** (after compaction or a restart): look for an unfinished `.sstack/build/*/state.md` at the repo root naming this branch and goal. If one matches, follow [`references/resume.md`](references/resume.md). With no match, start fresh:
 
 1. Restate the goal, lane, and smallest plan in 3–5 lines:
    - **Investigate**: read-only diagnosis (make zero code edits; skip Phases 2–3 and report root cause + evidence).
@@ -49,14 +49,14 @@ Apply without ceremony:
 
 ### 2. Verifiable slice loop
 
-Break non-trivial work into small, independently verifiable slices (a trivial mechanical or doc edit may be one slice):
+Break work into small, independently verifiable slices:
 
-- **TDD / Characterization**: write failing behavioral tests at the affected seam for new behavior or bug fixes (`tdd` if installed). For refactors without coverage, pin current behavior with characterization tests in a dedicated `test:` commit first, then commit structural edits as `refactor:` with existing tests untouched.
-- **Adaptive delegation**: keep tightly coupled single-slice edits in one owner; spawn **fresh subagents** for parallel disjoint slices, bulky reads/investigations, or heavy logs—pass only the goal, file pointers, contract path, slice scope, and pre-existing paths to leave alone. They edit and run focused checks; you gate and commit.
+- **TDD / Characterization**: for new behavior or bug fixes, load and follow `tdd` (if installed): write a behavioral test at the affected seam, watch it fail for the expected reason, and record that command and failure in the state file before implementing. Docs, config, mechanical, and behavior-preserving edits are exempt; if a test is impractical, record why and the substitute check. For refactors without coverage, pin current behavior with characterization tests in a dedicated `test:` commit first, then commit structural edits as `refactor:` with existing tests untouched.
+- **Adaptive delegation**: keep tightly coupled single-slice edits in one owner; spawn **fresh subagents** for parallel disjoint slices, bulky reads/investigations, or heavy logs—pass only the goal, file pointers, contract path, slice scope, pre-existing paths to leave alone, and the TDD rule above. They edit, run focused checks, and return the failing and passing runs; you record, gate, and commit.
 - **Docs alignment**: when integrating fast-moving frameworks, SDKs, or APIs, load and follow `canonical` (if installed) to verify current patterns before finalizing.
 - **Slice gate & commit**: run focused checks during iteration; run the repository's required gate bare and chain the commit with `&&` so a red check stops it. If the user had paths staged, commit only yours: `git add` new files, `git commit … -- <slice paths>`, then `git add` them again in case a hook reformatted them. Land small, logical commits referencing any active issue (`#N`, `TEAM-123`).
 
-*Done when*: every slice in the state file is committed, the required repo gate passes bare, and `git status --short --untracked-files=all` lists only pre-existing paths or new user edits.
+*Done when*: every slice in the state file is committed with its failing run or exemption recorded, the required repo gate passes bare, and `git status --short --untracked-files=all` lists only pre-existing paths or new user edits.
 
 ### 3. Independent skeptical verification
 
